@@ -1,1 +1,3 @@
 Phase 1 | Cold agent (A) treated demo.admin as the director-level approver and assumed both approvers arrive in one request | Compared A with the decisions D1 and D5 in AGENTS.md | Wrote the Admin rule and the first-approval-stays-Pending rule into AGENTS.md and the spec scenarios
+
+Mutation review | The policy test snapshot helpers omit Approvals, so several rejection tests do not assert whole-invoice immutability as required. | T7 and T9 also omit SameApprover reason-code assertions. | 17 mutants survived in the existing 71.01% run; survivors include message and comparison mutations, not a substitute for reviewing each test against the checklist.

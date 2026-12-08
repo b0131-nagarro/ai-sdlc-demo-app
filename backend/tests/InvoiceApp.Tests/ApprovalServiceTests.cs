@@ -61,38 +61,53 @@ public class ApprovalServiceTests
     public void Submit_MovesDraftToPendingApproval()
     {
         var invoice = InvoiceWith("INV-1", InvoiceStatus.Draft);
+        var repository = new FakeInvoiceRepository(invoice);
 
-        var result = ServiceFor(invoice).Submit("INV-1");
+        var result = new ApprovalService(repository).Submit("INV-1");
 
         Assert.Equal(InvoiceStatus.PendingApproval, result.Status);
+        Assert.Equal(1, repository.UpdateCount);
     }
 
     [Fact]
     public void Submit_RejectsInvoiceThatIsNotADraft()
     {
-        var service = ServiceFor(InvoiceWith("INV-1", InvoiceStatus.Approved));
+        var invoice = InvoiceWith("INV-1", InvoiceStatus.Approved);
+        var snapshot = SnapshotOf(invoice);
 
-        Assert.Throws<InvalidOperationException>(() => service.Submit("INV-1"));
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            ServiceFor(invoice).Submit("INV-1"));
+
+        Assert.Contains("INV-1", exception.Message);
+        AssertInvoiceUnchanged(snapshot, invoice);
     }
 
     [Fact]
     public void Approve_SetsStatusApproverAndTimestamp()
     {
-        var service = ServiceFor(InvoiceWith("INV-1", InvoiceStatus.PendingApproval));
+        var invoice = InvoiceWith("INV-1", InvoiceStatus.PendingApproval);
+        var repository = new FakeInvoiceRepository(invoice);
+        var service = new ApprovalService(repository);
 
         var result = service.Approve("INV-1", "demo.approver", "Manager");
 
         Assert.Equal(InvoiceStatus.Approved, result.Status);
         Assert.Equal("demo.approver", result.DecidedBy);
         Assert.NotNull(result.DecidedAt);
+        Assert.Equal(1, repository.UpdateCount);
     }
 
     [Fact]
     public void Approve_RejectsInvoiceThatIsStillADraft()
     {
-        var service = ServiceFor(InvoiceWith("INV-1", InvoiceStatus.Draft));
+        var invoice = InvoiceForApproval("INV-1", 600_000m, InvoiceStatus.Draft);
+        var snapshot = SnapshotOf(invoice);
 
-        Assert.Throws<ApprovalRejectedException>(() => service.Approve("INV-1", "demo.approver", "Manager"));
+        var exception = Assert.Throws<ApprovalRejectedException>(() =>
+            ServiceFor(invoice).Approve("INV-1", "demo.approver", "Manager"));
+
+        Assert.Equal(ApprovalReason.InvalidState, exception.Reason);
+        AssertInvoiceUnchanged(snapshot, invoice);
     }
 
     [Fact]
@@ -100,26 +115,40 @@ public class ApprovalServiceTests
     {
         var service = ServiceFor();
 
-        Assert.Throws<KeyNotFoundException>(() => service.Approve("INV-404", "demo.approver", "Manager"));
+        var exception = Assert.Throws<KeyNotFoundException>(() =>
+            service.Approve("INV-404", "demo.approver", "Manager"));
+
+        Assert.Contains("INV-404", exception.Message);
     }
 
     [Fact]
     public void Reject_RecordsReasonAndApprover()
     {
-        var service = ServiceFor(InvoiceWith("INV-1", InvoiceStatus.PendingApproval));
+        var invoice = InvoiceWith("INV-1", InvoiceStatus.PendingApproval);
+        var repository = new FakeInvoiceRepository(invoice);
+        var service = new ApprovalService(repository);
 
         var result = service.Reject("INV-1", "demo.approver", "Duplicate invoice");
 
         Assert.Equal(InvoiceStatus.Rejected, result.Status);
+        Assert.Equal("demo.approver", result.DecidedBy);
         Assert.Equal("Duplicate invoice", result.DecisionNote);
+        Assert.NotNull(result.DecidedAt);
+        Assert.Equal(1, repository.UpdateCount);
     }
 
     [Fact]
     public void Reject_RequiresAReason()
     {
-        var service = ServiceFor(InvoiceWith("INV-1", InvoiceStatus.PendingApproval));
+        var invoice = InvoiceWith("INV-1", InvoiceStatus.PendingApproval);
+        var repository = new FakeInvoiceRepository(invoice);
+        var service = new ApprovalService(repository);
 
-        Assert.Throws<ArgumentException>(() => service.Reject("INV-1", "demo.approver", "  "));
+        var exception = Assert.Throws<ArgumentException>(() =>
+            service.Reject("INV-1", "demo.approver", "  "));
+
+        Assert.Contains("reason", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, repository.UpdateCount);
     }
 
     [Fact]
@@ -216,13 +245,15 @@ public class ApprovalServiceTests
     public void U8_First_Approval_Above_500k_Stays_Pending()
     {
         var invoice = InvoiceForApproval("INV-U8", 600_000m);
+        var repository = new FakeInvoiceRepository(invoice);
 
-        var result = ServiceFor(invoice).Approve(invoice.Id, "director1", "Director");
+        var result = new ApprovalService(repository).Approve(invoice.Id, "director1", "Director");
 
         Assert.Equal(InvoiceStatus.PendingApproval, result.Status);
         var approval = Assert.Single(result.Approvals);
         Assert.Equal("director1", approval.UserId);
         Assert.Equal("Director", approval.Role);
+        Assert.Equal(1, repository.UpdateCount);
     }
 
     [Fact]
@@ -269,39 +300,48 @@ public class ApprovalServiceTests
         Assert.Equal("Manager", approval.Role);
     }
 
-    [Theory]
-    [InlineData("InvalidState", "Draft", "Admin", "600000", "admin")]
-    [InlineData("SameApprover", "PendingApproval", "Manager", "600000", "ALICE")]
-    public void U12_Rejection_Precedence_Is_Deterministic(
-        string expectedScenario,
-        string invoiceStatus,
-        string role,
-        string amountText,
-        string userId)
+    [Fact]
+    public void U12_InvalidState_Takes_Precedence_Over_Role_Check()
     {
-        var amount = decimal.Parse(amountText);
-        var status = Enum.Parse<InvoiceStatus>(invoiceStatus);
-        var invoice = InvoiceForApproval("INV-U12", amount, status);
+        var invoice = InvoiceForApproval("INV-U12-A", 600_000m, InvoiceStatus.Draft);
+        var snapshot = SnapshotOf(invoice);
 
-        if (expectedScenario == "SameApprover")
-        {
-            var service = ServiceFor(invoice);
-            service.Approve(invoice.Id, "alice", "Manager");
-            var snapshot = SnapshotOf(invoice);
+        var exception = Assert.Throws<ApprovalRejectedException>(() =>
+            ServiceFor(invoice).Approve(invoice.Id, "admin", "Admin"));
 
-            var exception = Assert.Throws<ApprovalRejectedException>(() =>
-                service.Approve(invoice.Id, userId, role));
+        Assert.Equal(ApprovalReason.InvalidState, exception.Reason);
+        AssertInvoiceUnchanged(snapshot, invoice);
+    }
 
-            Assert.Equal(ApprovalReason.SameApprover, exception.Reason);
-            AssertInvoiceUnchanged(snapshot, invoice);
-            return;
-        }
+    [Fact]
+    public void U12_SameApprover_Takes_Precedence_Over_SecondApprover_Check()
+    {
+        var invoice = InvoiceForApproval("INV-U12-B", 600_000m);
+        var service = ServiceFor(invoice);
+        service.Approve(invoice.Id, "alice", "Manager");
+        var snapshot = SnapshotOf(invoice);
 
-        var invalidSnapshot = SnapshotOf(invoice);
-        var invalidException = Assert.Throws<ApprovalRejectedException>(() =>
-            ServiceFor(invoice).Approve(invoice.Id, userId, role));
+        var exception = Assert.Throws<ApprovalRejectedException>(() =>
+            service.Approve(invoice.Id, "ALICE", "Manager"));
 
-        Assert.Equal(ApprovalReason.InvalidState, invalidException.Reason);
-        AssertInvoiceUnchanged(invalidSnapshot, invoice);
+        Assert.Equal(ApprovalReason.SameApprover, exception.Reason);
+        AssertInvoiceUnchanged(snapshot, invoice);
+    }
+
+    [Fact]
+    public void Reject_OnNonPendingInvoiceIsUnchanged()
+    {
+        var invoice = InvoiceWith("INV-1", InvoiceStatus.Approved);
+        var snapshot = SnapshotOf(invoice);
+        var repository = new FakeInvoiceRepository(invoice);
+        var service = new ApprovalService(repository);
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            service.Reject("INV-1", "demo.approver", "Duplicate invoice"));
+
+        Assert.Contains("INV-1", exception.Message);
+        Assert.Contains("Approved", exception.Message);
+        AssertInvoiceUnchanged(snapshot, invoice);
+        Assert.Equal(0, repository.UpdateCount);
     }
 }
