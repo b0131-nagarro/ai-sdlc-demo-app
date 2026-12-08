@@ -80,6 +80,8 @@ Invoice approval demo app: ASP.NET Core 8 Web API with a small static web UI.
 - Assert reason codes, not message text.
 - New unit test classes follow the existing convention: ApprovalPolicyTests, ApprovalServiceTests.
 - Existing unit and e2e tests that approve as Admin or as the old Approver role are updated to the new roles, and nothing else in them changes.
+- Mutation command: cd backend/tests/InvoiceApp.Tests && dotnet stryker (config: stryker-config.json).
+Scores are recorded in docs/mutation/.
 
 ### Review expectations
 - Every review finding has: severity, file, line, finding, suggested fix.
