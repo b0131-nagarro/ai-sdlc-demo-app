@@ -2,7 +2,7 @@ namespace InvoiceApp.Domain;
 
 /// <summary>
 /// Moves an invoice through its lifecycle: Draft -> PendingApproval -> Approved or Rejected.
-/// One invoice at a time, decided as a whole by a single approver.
+/// High-value invoices require two distinct approvers.
 /// </summary>
 public class ApprovalService
 {
@@ -40,9 +40,18 @@ public class ApprovalService
             throw new ApprovalRejectedException(decision.Reason!.Value, decision.Message!);
         }
 
+        var approvedAt = DateTime.UtcNow;
+        invoice.Approvals.Add(new ApprovalEntry(approverUserId, approverRole, approvedAt));
+
+        if (invoice.Amount > ApprovalPolicy.DirectorApprovalLimit && invoice.Approvals.Count == 1)
+        {
+            _repository.Update(invoice);
+            return invoice;
+        }
+
         invoice.Status = InvoiceStatus.Approved;
         invoice.DecidedBy = approverUserId;
-        invoice.DecidedAt = DateTime.UtcNow;
+        invoice.DecidedAt = approvedAt;
         _repository.Update(invoice);
         return invoice;
     }

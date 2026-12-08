@@ -82,7 +82,10 @@
   async function decide(path, payload) {
     showError('decision-error', '');
     try {
-      await api(path, { method: 'POST', body: JSON.stringify(payload) });
+      const result = await api(path, { method: 'POST', body: JSON.stringify(payload) });
+      if (result.status === 'PendingApproval' && path.includes('/approve')) {
+        showError('decision-error', 'Awaiting second approver: a Director is required.');
+      }
       await refresh();
     } catch (error) {
       showError('decision-error', error.message);

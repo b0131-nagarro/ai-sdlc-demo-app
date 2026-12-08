@@ -5,7 +5,6 @@ public enum ApprovalReason
     InvalidState,
     NotAnApprover,
     ExceedsApprovalLimit,
-    RequiresTwoApprovers,
     SameApprover,
     SecondApproverMustBeDirector
 }
@@ -59,19 +58,36 @@ public class ApprovalPolicy
                 $"User role '{approverRole}' cannot approve invoices.");
         }
 
-        if (invoice.Amount > DirectorApprovalLimit)
-        {
-            return ApprovalDecision.Rejected(
-                ApprovalReason.RequiresTwoApprovers,
-                "Invoices above 500,000 require two approvers.");
-        }
-
-        if (invoice.Amount > ManagerApprovalLimit &&
+        if (invoice.Amount <= DirectorApprovalLimit &&
+            invoice.Amount > ManagerApprovalLimit &&
             string.Equals(approverRole, "Manager", StringComparison.OrdinalIgnoreCase))
         {
             return ApprovalDecision.Rejected(
                 ApprovalReason.ExceedsApprovalLimit,
                 "Manager approval limit exceeded.");
+        }
+
+        var hasPriorApproval = invoice.Approvals.Any(approval =>
+            string.Equals(approval.UserId, approverUserId, StringComparison.OrdinalIgnoreCase)) ||
+            (!invoice.Approvals.Any() &&
+             !string.IsNullOrEmpty(invoice.DecidedBy) &&
+             string.Equals(invoice.DecidedBy, approverUserId, StringComparison.OrdinalIgnoreCase));
+
+        if (hasPriorApproval)
+        {
+            return ApprovalDecision.Rejected(
+                ApprovalReason.SameApprover,
+                "The same user cannot approve an invoice twice.");
+        }
+
+        if (invoice.Amount > DirectorApprovalLimit && invoice.Approvals.Count > 0)
+        {
+            if (!string.Equals(approverRole, "Director", StringComparison.OrdinalIgnoreCase))
+            {
+                return ApprovalDecision.Rejected(
+                    ApprovalReason.SecondApproverMustBeDirector,
+                    "A Director must provide the second approval for invoices above 500,000.");
+            }
         }
 
         return ApprovalDecision.Accepted();

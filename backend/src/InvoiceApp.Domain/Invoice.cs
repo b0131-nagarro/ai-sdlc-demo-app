@@ -1,5 +1,7 @@
 namespace InvoiceApp.Domain;
 
+public sealed record ApprovalEntry(string UserId, string Role, DateTime Timestamp);
+
 public class Invoice
 {
     public string Id { get; set; } = string.Empty;
@@ -10,4 +12,5 @@ public class Invoice
     public string? DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
     public string? DecisionNote { get; set; }
+    public List<ApprovalEntry> Approvals { get; set; } = new();
 }

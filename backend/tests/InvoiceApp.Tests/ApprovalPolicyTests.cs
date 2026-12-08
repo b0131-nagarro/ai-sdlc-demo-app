@@ -121,7 +121,7 @@ public class ApprovalPolicyTests
     }
 
     [Fact]
-    public void T6_Director_Above_500k_IsRejected_Interim()
+    public void T6_Director_Above_500k_IsAccepted_As_First_Approver()
     {
         var invoice = InvoiceWith("INV-6", InvoiceStatus.PendingApproval, 500_000.01m);
         var snapshot = new Invoice
@@ -138,8 +138,8 @@ public class ApprovalPolicyTests
 
         var decision = new ApprovalPolicy().Evaluate(invoice, "director1", "Director");
 
-        Assert.False(decision.IsAccepted);
-        Assert.Equal(ApprovalReason.RequiresTwoApprovers, decision.Reason);
+        Assert.True(decision.IsAccepted);
+        Assert.Null(decision.Reason);
         AssertInvoiceUnchanged(snapshot, invoice);
     }
 
