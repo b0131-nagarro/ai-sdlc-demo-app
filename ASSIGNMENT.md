@@ -2,7 +2,7 @@
 
 ## 1. Summary and links
 - Pull request: https://github.com/b0131-nagarro/ai-sdlc-demo-app/pull/1
-- Demo video: @@VIDEO@@
+- Demo video: https://nagarro-my.sharepoint.com/:v:/r/personal/balpreet_singh_nagarro_com/Documents/NAGP/AI%20Assignment/AI_Assignment.mp4?d=w21eb4b95129a42b594c7873e8ae32b1f&csf=1&web=1&e=DdbzEf
 - Specification: `openspec/changes/add-role-approval-limits/` (not archived, so it stays visible)
 - AI interaction log: `docs/ai-log/ai-interactions.jsonl` (readable version `docs/ai-log/AI_LOG.md`, chat exports in `docs/ai-log/transcripts/`)
 - Review findings: `docs/reviews/review-1.json` and the table in section 10
