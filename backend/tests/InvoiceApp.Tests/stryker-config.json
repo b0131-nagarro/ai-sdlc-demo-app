@@ -1,0 +1,19 @@
+{
+    "stryker-config": {
+        "project": "InvoiceApp.Domain.csproj",
+        "mutate": [
+            "**/ApprovalPolicy.cs",
+            "**/ApprovalService.cs"
+        ],
+        "reporters": [
+            "progress",
+            "html",
+            "json"
+        ],
+        "thresholds": {
+            "high": 90,
+            "low": 75,
+            "break": 0
+        }
+    }
+}

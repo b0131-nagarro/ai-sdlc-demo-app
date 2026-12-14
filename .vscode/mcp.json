@@ -1,0 +1,10 @@
+{
+    "servers": {
+        "playwright": {
+            "command": "<command from .mcp.json>",
+            "args": [
+                "<args from .mcp.json>"
+            ]
+        }
+    }
+}

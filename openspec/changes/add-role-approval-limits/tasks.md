@@ -1,0 +1,15 @@
+## 1.x Phase 1: single-approver limits
+- [X] Roles and seed users: demo.approver becomes Manager; add Director users; confirm Admin cannot approve.
+- [X] ApprovalPolicy implements the single-approver limits by role and the rejection reasons.
+- [X] ApprovalService orchestrates validation and state mutation after the policy accepts.
+- [X] API error mapping converts approval rejections into existing HTTP/error behavior.
+- [X] Unit tests T1 to T9 cover the single-approver scenarios and unchanged-invoice assertions.
+- [X] UI message for rejections is displayed in an alert element.
+- [X] Interim rule T6: Director approves 500,000.01 and is rejected with RequiresTwoApprovers.
+
+## 2.x Phase 2: two-approver rule
+- [X] Approvals list on the invoice records each approver by user id.
+- [X] Second-approver logic enforces the Director-only second approval and does not allow duplicate users.
+- [X] Replace the interim rule and its test T6 with the final above-500,000 behavior.
+- [X] UI message when the invoice stays Pending after a first approval is surfaced to the user.
+- [X] Unit tests U1 to U12 cover the two-approver flow, precedence, unchanged-state checks, and boundary behavior.
